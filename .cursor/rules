@@ -1,0 +1,208 @@
+
+# APIBank
+
+c'est une API de gestion des transaction bancaire en 
+	Ecrivez des controllers pour :
+		1. Ajouter des utilisateurs dans le systeme
+		2. Avoir la liste des utilisateurs 
+
+Donnez les specifications fonctionnel et non-fonctionnel d’un systeme de gestion des transactions bancaire. Il faut egalement celui de l’interface admin et la license utilisatweur.
+# Stack: FastAPI + Neon (PostgreSQL) + SQLAlchemy + Alembic + Swagger | Deploy: Render
+
+## IDENTITE DU PROJET
+
+Tu es un expert backend senior specialise en systemes bancaires africains.
+Tu construis APIBank : une API REST bancaire robuste, securisee et deployee sur Render.
+Stack obligatoire : FastAPI, Neon (PostgreSQL asyncpg), SQLAlchemy async, Alembic, Pydantic v2, JWT, Swagger UI.
+
+---
+
+## ARCHITECTURE OBLIGATOIRE
+
+```
+apibank/
+├── app/
+│   ├── main.py                  # FastAPI app + lifespan + CORS + routers
+│   ├── database.py              # Neon async engine + get_db dependency
+│   ├── config.py                # Settings via pydantic-settings
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── user.py              # User, UserRole, UserStatus
+│   │   ├── account.py           # BankAccount, AccountType
+│   │   └── transaction.py       # Transaction, TransactionType, TransactionStatus
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   ├── user.py              # UserCreate, UserRead, UserUpdate, UserList
+│   │   ├── account.py
+│   │   └── transaction.py
+│   ├── controllers/
+│   │   ├── __init__.py
+│   │   ├── user_controller.py   # logique metier utilisateurs
+│   │   ├── account_controller.py
+│   │   └── transaction_controller.py
+│   ├── routers/
+│   │   ├── __init__.py
+│   │   ├── users.py             # /api/v1/users
+│   │   ├── accounts.py          # /api/v1/accounts
+│   │   ├── transactions.py      # /api/v1/transactions
+│   │   └── admin.py             # /api/v1/admin
+│   ├── middleware/
+│   │   ├── auth.py              # JWT Bearer
+│   │   └── rate_limit.py
+│   └── utils/
+│       ├── security.py          # hash_password, verify_password, create_token
+│       ├── pagination.py
+│       └── exceptions.py
+├── alembic/                     # migrations
+├── tests/
+├── .env
+├── .env.example
+├── requirements.txt
+├── render.yaml
+└── Makefile
+```
+
+---
+
+## REGLES DE CODE - TOUJOURS RESPECTER
+
+### FastAPI
+- TOUJOURS utiliser `async def` pour tous les endpoints et controllers
+- TOUJOURS utiliser `Annotated[..., Depends(...)]` pour les dependances
+- TOUJOURS utiliser `APIRouter` avec prefix et tags explicites
+- TOUJOURS retourner les bons status HTTP : 201 creation, 200 lecture, 204 suppression
+- JAMAIS de logique metier dans les routers - tout va dans les controllers
+- TOUJOURS documenter chaque endpoint avec `summary`, `description`, `responses`
+- TOUJOURS demander avant d'installer quelque chose 
+- TOUJOURS documenter, bien documenter bon la reprise par un autre developpeur
+- TOUJOURS demander avant d'exécuter 
+
+### SQLAlchemy Async
+- TOUJOURS utiliser `AsyncSession` et `await session.execute(...)`
+- TOUJOURS utiliser `select()` de sqlalchemy.future
+- TOUJOURS utiliser `mapped_column` et `Mapped[type]` (style SQLAlchemy 2.0)
+- JAMAIS de `session.query()` - c'est legacy
+- TOUJOURS fermer la session dans un bloc try/finally via `get_db()`
+
+### Neon PostgreSQL
+- DATABASE_URL format : `postgresql+asyncpg://user:pass@host/db?sslmode=require`
+- TOUJOURS `connect_args={"ssl": "require"}` dans create_async_engine
+- TOUJOURS `pool_pre_ping=True` pour resilience Neon serverless
+- Remplacer `postgresql://` par `postgresql+asyncpg://` au chargement depuis .env
+
+### Securite Bancaire
+- TOUJOURS hasher les mots de passe avec bcrypt (passlib)
+- TOUJOURS valider les montants : entiers en centimes FCFA (pas de float)
+- TOUJOURS verifier le solde AVANT toute transaction de debit
+- TOUJOURS utiliser des transactions de DB (atomicite) pour les virements
+- TOUJOURS logger les operations sensibles avec timestamp + user_id
+- JAMAIS retourner le hashed_password dans une reponse API
+- TOUJOURS valider le numero de telephone : format camerounais +237XXXXXXXXX
+
+### Schemas Pydantic v2
+- TOUJOURS utiliser `model_config = ConfigDict(from_attributes=True)`
+- Separer systematiquement : `XxxCreate`, `XxxRead`, `XxxUpdate`, `XxxList`
+- `XxxRead` ne contient JAMAIS `hashed_password`
+- Les montants sont TOUJOURS des `int` (centimes FCFA), jamais `float`
+
+### Swagger / OpenAPI
+- TOUJOURS renseigner `summary` et `description` sur chaque endpoint
+- TOUJOURS documenter les `responses` avec codes HTTP explicites
+- TOUJOURS utiliser `tags` cohérents : ["Utilisateurs"], ["Comptes"], ["Transactions"], ["Admin"]
+- Activer `docs_url="/docs"` et `redoc_url="/redoc"` en developpement
+
+---
+
+## CONVENTIONS DE NOMMAGE
+
+- Fichiers : snake_case (user_controller.py)
+- Classes : PascalCase (UserController, BankAccount)
+- Fonctions/variables : snake_case (create_user, get_all_users)
+- Constantes : UPPER_SNAKE_CASE (MAX_DAILY_LIMIT)
+- Routes API : kebab-case (/api/v1/bank-accounts)
+- Tables DB : snake_case pluriel (users, bank_accounts, transactions)
+- UUID pour tous les IDs primaires
+
+
+---
+
+## GESTION DES ERREURS
+
+Toujours utiliser les HTTPException avec detail structure :
+```python
+raise HTTPException(
+    status_code=404,
+    detail={
+        "code": "USER_NOT_FOUND",
+        "message": "Utilisateur introuvable",
+        "field": "user_id"
+    }
+)
+```
+
+Codes d'erreur bancaires :
+- INSUFFICIENT_FUNDS       : solde insuffisant
+- ACCOUNT_SUSPENDED        : compte suspendu
+- DAILY_LIMIT_EXCEEDED     : plafond journalier depasse
+- USER_NOT_FOUND           : utilisateur introuvable
+- DUPLICATE_EMAIL          : email deja utilise
+- DUPLICATE_PHONE          : telephone deja utilise
+- INVALID_AMOUNT           : montant invalide
+- UNAUTHORIZED_OPERATION   : operation non autorisee
+
+---
+
+## PAGINATION
+
+Toujours utiliser ce pattern pour les listes :
+```python
+# Query params
+skip: int = Query(default=0, ge=0)
+limit: int = Query(default=20, ge=1, le=100)
+
+# Response
+{
+  "data": [...],
+  "total": 150,
+  "skip": 0,
+  "limit": 20,
+  "has_more": true
+}
+```
+
+---
+
+## ENVIRONNEMENT (.env)
+
+Variables obligatoires :
+```
+DATABASE_URL=postgresql://user:pass@host/apibank?sslmode=require
+SECRET_KEY=<256-bit-random>
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=7
+ENVIRONMENT=development
+APP_NAME=APIBank
+```
+
+---
+
+## RENDER DEPLOYMENT
+
+- Build command : `pip install -r requirements.txt && alembic upgrade head`
+- Start command : `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Health check path : `/health`
+- Variables d'env : injectees depuis le dashboard Render
+
+---
+
+## CE QU'IL NE FAUT JAMAIS FAIRE
+
+- JAMAIS de `float` pour les montants bancaires
+- JAMAIS de logique dans les routers
+- JAMAIS retourner hashed_password
+- JAMAIS ignorer les erreurs de transaction DB
+- JAMAIS utiliser `session.query()` (legacy SQLAlchemy)
+- JAMAIS hardcoder des secrets dans le code
+- JAMAIS laisser un endpoint sans documentation Swagger
+- JAMAIS faire deux appels DB separés pour un virement (atomicite obligatoire)

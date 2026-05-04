@@ -1,0 +1,13 @@
+.PHONY: run migrate test lint
+
+run:
+	uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+migrate:
+	alembic upgrade head
+
+test:
+	pytest tests/ -v
+
+lint:
+	ruff check app/
